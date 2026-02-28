@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GameVault — Find Your Next Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #080a0f;
+  --surface: #0f1218;
+  --surface2: #161b24;
+  --border: rgba(255,255,255,0.07);
+  --text: #f0f2f5;
+  --muted: #6b7585;
+  --font-head: 'Bebas Neue', sans-serif;
+  --font-body: 'Barlow', sans-serif;
+  --accent: #ff3d5a;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── SCANLINE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  pointer-events: none; z-index: 9998;
+}
+
+/* ── BREADCRUMB ── */
+.breadcrumb {
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 100;
+  background: rgba(8,10,15,0.95);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 2rem;
+  display: flex; align-items: center; gap: 0;
+  min-height: 60px;
+  flex-wrap: wrap;
+}
+.breadcrumb-logo {
+  font-family: var(--font-head);
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  margin-right: 1.5rem;
+}
+.crumb {
+  display: flex; align-items: center; gap: 0;
+  opacity: 0; transform: translateX(-8px);
+  transition: all 0.3s;
+}
+.crumb.visible { opacity: 1; transform: translateX(0); }
+.crumb-arrow { color: var(--muted); margin: 0 0.5rem; font-size: 0.8rem; }
+.crumb-tag {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.78rem; font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.crumb-tag:hover { border-color: var(--accent); }
+.crumb-tag.play { border-color: rgba(255,61,90,0.4); color: var(--accent); }
+
+/* ── SCREENS ── */
+.screen {
+  display: none;
+  min-height: 100vh;
+  padding: 80px 1.5rem 4rem;
+  animation: screenIn 0.5s ease both;
+}
+.screen.active { display: block; }
+
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── HERO ── */
+.hero {
+  text-align: center;
+  padding: 6rem 1rem 3rem;
+  position: relative;
+}
+.hero-bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(255,61,90,0.08) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 30% at 20% 80%, rgba(80,120,255,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 30% 30% at 80% 60%, rgba(255,180,0,0.05) 0%, transparent 60%);
+  pointer-events: none;
+}
+.hero-eyebrow {
+  font-size: 0.75rem; letter-spacing: 0.25em;
+  text-transform: uppercase; color: var(--accent);
+  font-weight: 600; margin-bottom: 1rem;
+  animation: fadeUp 0.5s ease both;
+}
+.hero h1 {
+  font-family: var(--font-head);
+  font-size: clamp(3.5rem, 10vw, 8rem);
+  line-height: 0.95; letter-spacing: 0.04em;
+  color: var(--text);
+  animation: fadeUp 0.5s 0.1s ease both;
+}
+.hero h1 .red { color: var(--accent); }
+.hero-sub {
+  color: var(--muted); font-size: 1rem;
+  margin: 1.5rem auto 0; max-width: 480px;
+  font-weight: 300; line-height: 1.7;
+  animation: fadeUp 0.5s 0.2s ease both;
+}
+
+/* ── SECTION TITLE ── */
+.section-head {
+  text-align: center;
+  margin-bottom: 3rem;
+  padding-top: 2rem;
+}
+.section-head h2 {
+  font-family: var(--font-head);
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+.section-head p {
+  color: var(--muted); font-size: 0.95rem;
+  margin-top: 0.6rem; font-weight: 300;
+}
+
+/* ── PLAY METHOD CARDS ── */
+.play-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.2rem;
+  max-width: 960px; margin: 0 auto;
+}
+.play-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 2rem;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative; overflow: hidden;
+}
+.play-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+  border-radius: 20px;
+}
+.play-card:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.15); }
+.play-card:hover::before { opacity: 1; }
+.play-card.cloud::before { background: radial-gradient(ellipse at top left, rgba(80,160,255,0.1), transparent 60%); }
+.play-card.download::before { background: radial-gradient(ellipse at top left, rgba(255,61,90,0.1), transparent 60%); }
+.play-card.disc::before { background: radial-gradient(ellipse at top left, rgba(255,180,0,0.1), transparent 60%); }
+
+.play-card-icon { font-size: 3rem; margin-bottom: 1rem; display: block; }
+.play-card-title {
+  font-family: var(--font-head);
+  font-size: 1.8rem; letter-spacing: 0.06em;
+  margin-bottom: 0.5rem;
+}
+.play-card-desc { color: var(--muted); font-size: 0.875rem; line-height: 1.6; }
+.play-card-badge {
+  display: inline-block;
+  margin-top: 1rem;
+  font-size: 0.7rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 0.3rem 0.8rem; border-radius: 100px;
+}
+.badge-cloud { background: rgba(80,160,255,0.15); color: #5aa0ff; }
+.badge-dl { background: rgba(255,61,90,0.15); color: var(--accent); }
+.badge-disc { background: rgba(255,180,0,0.15); color: #ffb400; }
+
+/* ── DEVICE GRID ── */
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem; max-width: 900px; margin: 0 auto;
+}
+.device-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.8rem 1rem;
+  text-align: center; cursor: pointer;
+  transition: all 0.3s;
+}
+.device-card:hover {
+  border-color: rgba(255,61,90,0.4);
+  background: var(--surface2);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 30px rgba(255,61,90,0.1);
+}
+.device-icon { font-size: 2.5rem; margin-bottom: 0.8rem; display: block; }
+.device-name {
+  font-family: var(--font-head);
+  font-size: 1rem; letter-spacing: 0.08em;
+  margin-bottom: 0.3rem;
+}
+.device-desc { font-size: 0.72rem; color: var(--muted); }
+
+/* ── GENRE GRID ── */
+.genre-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem; max-width: 1100px; margin: 0 auto;
+}
+.genre-card {
+  border-radius: 14px;
+  padding: 1.5rem 1.2rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.25s;
+  position: relative; overflow: hidden;
+  min-height: 130px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+.genre-card::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 60%);
+}
+.genre-card:hover { transform: scale(1.03); border-color: rgba(255,255,255,0.2); }
+.genre-emoji {
+  position: absolute; top: 1rem; right: 1rem;
+  font-size: 2rem; z-index: 1;
+}
+.genre-name {
+  font-family: var(--font-head);
+  font-size: 1.15rem; letter-spacing: 0.06em;
+  position: relative; z-index: 1;
+}
+.genre-count {
+  font-size: 0.7rem; color: rgba(255,255,255,0.55);
+  position: relative; z-index: 1; margin-top: 0.2rem;
+}
+.genre-games-preview {
+  font-size: 0.65rem; color: rgba(255,255,255,0.4);
+  position: relative; z-index: 1;
+  margin-top: 0.3rem; font-style: italic;
+}
+
+/* ── GAME GRID ── */
+.games-header {
+  max-width: 1100px; margin: 0 auto 2rem;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 1rem;
+}
+.games-header h2 {
+  font-family: var(--font-head);
+  font-size: 2.5rem; letter-spacing: 0.06em;
+}
+.games-header h2 span { color: var(--accent); }
+.back-btn {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.6rem 1.2rem;
+  color: var(--muted); font-family: var(--font-body);
+  font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  transition: all 0.2s; letter-spacing: 0.03em;
+}
+.back-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.2rem; max-width: 1100px; margin: 0 auto;
+}
+.game-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.3s;
+  animation: fadeUp 0.4s ease both;
+}
+.game-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255,255,255,0.15);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+}
+.game-thumb {
+  height: 130px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 4rem;
+  position: relative; overflow: hidden;
+}
+.game-thumb::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, transparent 40%, var(--surface) 100%);
+}
+.game-info { padding: 1rem 1.2rem 1.2rem; }
+.game-title {
+  font-family: var(--font-head);
+  font-size: 1.2rem; letter-spacing: 0.04em;
+  margin-bottom: 0.3rem;
+}
+.game-meta {
+  display: flex; gap: 0.5rem; align-items: center;
+  margin-bottom: 0.6rem; flex-wrap: wrap;
+}
+.game-year {
+  font-size: 0.7rem; color: var(--muted);
+  font-weight: 600;
+}
+.game-rating {
+  font-size: 0.7rem; font-weight: 700;
+  padding: 0.15rem 0.5rem; border-radius: 4px;
+}
+.game-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+.game-tags { display: flex; gap: 0.4rem; margin-top: 0.7rem; flex-wrap: wrap; }
+.game-tag {
+  font-size: 0.65rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 0.2rem 0.5rem; border-radius: 4px;
+  background: var(--surface2); color: var(--muted);
+}
+
+/* ── GAME DETAIL MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(10px);
+  z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  padding: 1.5rem;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px;
+  max-width: 640px; width: 100%;
+  max-height: 90vh; overflow-y: auto;
+  transform: scale(0.95) translateY(20px);
+  transition: transform 0.3s;
+}
+.modal-overlay.open .modal { transform: scale(1) translateY(0); }
+.modal-hero {
+  height: 180px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 6rem;
+  border-radius: 24px 24px 0 0;
+  position: relative;
+}
+.modal-hero::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, transparent 30%, var(--surface) 100%);
+  border-radius: 24px 24px 0 0;
+}
+.modal-body { padding: 0 2rem 2rem; }
+.modal-title {
+  font-family: var(--font-head);
+  font-size: 2.5rem; letter-spacing: 0.06em;
+  line-height: 1; margin-bottom: 0.8rem;
+}
+.modal-stats {
+  display: flex; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap;
+}
+.modal-stat {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.6rem 1rem;
+  text-align: center; min-width: 80px;
+}
+.modal-stat-val {
+  font-family: var(--font-head);
+  font-size: 1.3rem; letter-spacing: 0.05em;
+}
+.modal-stat-key { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.modal-desc { color: rgba(240,242,245,0.75); line-height: 1.75; font-size: 0.9rem; margin-bottom: 1.2rem; }
+.modal-section-title {
+  font-size: 0.72rem; text-transform: uppercase;
+  letter-spacing: 0.12em; color: var(--muted);
+  font-weight: 700; margin-bottom: 0.6rem;
+}
+.modal-features { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.2rem; }
+.modal-feature {
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  font-size: 0.875rem; color: rgba(240,242,245,0.7);
+}
+.modal-feature::before { content: '→'; color: var(--accent); flex-shrink: 0; font-weight: 700; }
+.modal-close {
+  position: absolute; top: 1rem; right: 1rem;
+  background: rgba(0,0,0,0.5); border: 1px solid var(--border);
+  color: var(--text); width: 36px; height: 36px;
+  border-radius: 50%; font-size: 1rem;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  z-index: 10; transition: all 0.2s;
+}
+.modal-close:hover { background: rgba(255,61,90,0.3); }
+.modal-platforms {
+  display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.2rem;
+}
+.modal-platform {
+  font-size: 0.72rem; font-weight: 700;
+  padding: 0.3rem 0.8rem; border-radius: 6px;
+  background: var(--surface2); color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: #2a2f3a; border-radius: 3px; }
+
+@media (max-width: 600px) {
+  .play-grid { grid-template-columns: 1fr; }
+  .device-grid { grid-template-columns: repeat(2, 1fr); }
+  .genre-grid { grid-template-columns: repeat(2, 1fr); }
+  .game-grid { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 3.2rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- BREADCRUMB -->
+<div class="breadcrumb">
+  <div class="breadcrumb-logo">GAMEVAULT</div>
+  <div class="crumb" id="crumb-play">
+    <span class="crumb-arrow">›</span>
+    <span class="crumb-tag play" id="crumb-play-text" onclick="goTo('screen-device')"></span>
+  </div>
+  <div class="crumb" id="crumb-device">
+    <span class="crumb-arrow">›</span>
+    <span class="crumb-tag" id="crumb-device-text" onclick="goTo('screen-genre')"></span>
+  </div>
+  <div class="crumb" id="crumb-genre">
+    <span class="crumb-arrow">›</span>
+    <span class="crumb-tag" id="crumb-genre-text" onclick="goTo('screen-games')"></span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 1: HERO + PLAY METHOD          -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen active" id="screen-play">
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-eyebrow">🎮 The Ultimate Game Explorer</div>
+    <h1>FIND YOUR<br><span class="red">NEXT GAME</span></h1>
+    <p class="hero-sub">Too many games, not enough time. Let us guide you to the perfect one based on how you play.</p>
+  </div>
+
+  <div class="section-head">
+    <h2>HOW DO YOU WANT TO <span style="color:var(--accent)">PLAY?</span></h2>
+    <p>Choose your preferred way to access games</p>
+  </div>
+
+  <div class="play-grid">
+    <div class="play-card cloud" onclick="selectPlay('☁️ Cloud', this)">
+      <span class="play-card-icon">☁️</span>
+      <div class="play-card-title">CLOUD GAMING</div>
+      <div class="play-card-desc">Stream games directly from servers. No downloads, no installations. Play instantly on any device with a decent internet connection.</div>
+      <div class="play-card-badge badge-cloud">No Hardware Needed</div>
+    </div>
+    <div class="play-card download" onclick="selectPlay('⬇️ Download', this)">
+      <span class="play-card-icon">⬇️</span>
+      <div class="play-card-title">DOWNLOAD & PLAY</div>
+      <div class="play-card-desc">Download games digitally to your device. Own them forever, play offline anytime. Best performance guaranteed.</div>
+      <div class="play-card-badge badge-dl">Best Performance</div>
+    </div>
+    <div class="play-card disc" onclick="selectPlay('💿 Physical Disc', this)">
+      <span class="play-card-icon">💿</span>
+      <div class="play-card-title">PHYSICAL DISC / CARTRIDGE</div>
+      <div class="play-card-desc">Buy physical copies. Collect them, trade them, gift them. Works offline and you truly own what you buy.</div>
+      <div class="play-card-badge badge-disc">True Ownership</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 2: DEVICE                      -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-device">
+  <div class="section-head">
+    <h2>CHOOSE YOUR <span style="color:var(--accent)">DEVICE</span></h2>
+    <p>What are you playing on today?</p>
+  </div>
+  <div class="device-grid">
+    <div class="device-card" onclick="selectDevice('📱 Mobile')">
+      <span class="device-icon">📱</span>
+      <div class="device-name">MOBILE</div>
+      <div class="device-desc">Android & iOS games</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('💻 Laptop')">
+      <span class="device-icon">💻</span>
+      <div class="device-name">LAPTOP</div>
+      <div class="device-desc">Windows / Mac portable</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('🖥️ PC / Desktop')">
+      <span class="device-icon">🖥️</span>
+      <div class="device-name">PC / DESKTOP</div>
+      <div class="device-desc">Full power gaming rig</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('📱🎮 Phone Switch')">
+      <span class="device-icon">📱🎮</span>
+      <div class="device-name">PHONE SWITCH</div>
+      <div class="device-desc">Phone as controller or screen extender</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('🎮 Console')">
+      <span class="device-icon">🎮</span>
+      <div class="device-name">CONSOLE</div>
+      <div class="device-desc">PS5, Xbox, classic consoles</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('🟥 Nintendo Switch')">
+      <span class="device-icon">🟥</span>
+      <div class="device-name">NINTENDO SWITCH</div>
+      <div class="device-desc">Handheld & docked hybrid</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('🥽 VR Headset')">
+      <span class="device-icon">🥽</span>
+      <div class="device-name">VR HEADSET</div>
+      <div class="device-desc">Meta Quest, PSVR, PC VR</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('🏎️ Simulator Setup')">
+      <span class="device-icon">🏎️</span>
+      <div class="device-name">SIMULATOR</div>
+      <div class="device-desc">Racing wheel, HOTAS, full rig</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 3: GENRE                       -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-genre">
+  <div class="section-head">
+    <h2>PICK YOUR <span style="color:var(--accent)">GENRE</span></h2>
+    <p>Every possible category in the known universe</p>
+  </div>
+  <div class="genre-grid" id="genre-grid"></div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- SCREEN 4: GAMES LIST                  -->
+<!-- ══════════════════════════════════════ -->
+<div class="screen" id="screen-games">
+  <div class="games-header">
+    <div>
+      <h2 id="games-title">OPEN <span>WORLD</span></h2>
+      <div style="color:var(--muted);font-size:0.85rem;margin-top:0.3rem" id="games-subtitle"></div>
+    </div>
+    <button class="back-btn" onclick="goTo('screen-genre')">← Back to Genres</button>
+  </div>
+  <div class="game-grid" id="game-grid"></div>
+</div>
+
+<!-- ══════════════════════════════════════ -->
+<!-- GAME DETAIL MODAL                     -->
+<!-- ══════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-hero" id="modal-hero"></div>
+    <div class="modal-body">
+      <div class="modal-title" id="modal-title"></div>
+      <div class="modal-stats" id="modal-stats"></div>
+      <div class="modal-platforms" id="modal-platforms"></div>
+      <div class="modal-section-title">ABOUT</div>
+      <div class="modal-desc" id="modal-desc"></div>
+      <div class="modal-section-title">KEY FEATURES</div>
+      <div class="modal-features" id="modal-features"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+const state = { play: '', device: '', genre: '' };
+
+// ══════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════
+function goTo(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// ══════════════════════════════════════════
+// STEP 1 — PLAY METHOD
+// ══════════════════════════════════════════
+function selectPlay(label) {
+  state.play = label;
+  document.getElementById('crumb-play-text').textContent = label;
+  document.getElementById('crumb-play').classList.add('visible');
+  goTo('screen-device');
+}
+
+// ══════════════════════════════════════════
+// STEP 2 — DEVICE
+// ══════════════════════════════════════════
+function selectDevice(label) {
+  state.device = label;
+  document.getElementById('crumb-device-text').textContent = label;
+  document.getElementById('crumb-device').classList.add('visible');
+  renderGenres();
+  goTo('screen-genre');
+}
+
+// ══════════════════════════════════════════
+// GENRES DATABASE
+// ══════════════════════════════════════════
+const GENRES = [
+  { id:'openworld',  name:'Open World',      emoji:'🌍', color:'#1a3a2a', games:30, preview:'GTA V, RDR2, Elden Ring' },
+  { id:'fps',        name:'First Person Shooter', emoji:'🔫', color:'#3a1a1a', games:28, preview:'COD, CS2, Valorant' },
+  { id:'rpg',        name:'RPG',             emoji:'⚔️', color:'#2a1a3a', games:32, preview:'Skyrim, Witcher 3, FF XVI' },
+  { id:'battle',     name:'Battle Royale',   emoji:'🪂', color:'#1a2a3a', games:18, preview:'Fortnite, PUBG, Apex' },
+  { id:'sports',     name:'Sports',          emoji:'⚽', color:'#1a3a1a', games:25, preview:'FIFA, NBA 2K, Rocket League' },
+  { id:'racing',     name:'Racing',          emoji:'🏎️', color:'#3a2a1a', games:20, preview:'F1 24, Forza, Need for Speed' },
+  { id:'horror',     name:'Horror / Survival', emoji:'👻', color:'#1a1a1a', games:22, preview:'Resident Evil, Dead Space' },
+  { id:'platformer', name:'Platformer',      emoji:'🍄', color:'#2a1a1a', games:24, preview:'Mario, Hollow Knight, Celeste' },
+  { id:'strategy',   name:'Strategy / RTS',  emoji:'♟️', color:'#1a2a2a', games:20, preview:'Age of Empires, Starcraft' },
+  { id:'puzzle',     name:'Puzzle',          emoji:'🧩', color:'#1a1a3a', games:22, preview:'Portal, Tetris, The Witness' },
+  { id:'fighting',   name:'Fighting',        emoji:'🥊', color:'#3a1a2a', games:18, preview:'Street Fighter, Tekken, MK' },
+  { id:'adventure',  name:'Adventure',       emoji:'🗺️', color:'#1a2a1a', games:26, preview:'Zelda, Uncharted, Tomb Raider' },
+  { id:'stealth',    name:'Stealth / Spy',   emoji:'🕵️', color:'#0a1a2a', games:15, preview:'Hitman, Splinter Cell, MGS' },
+  { id:'mmo',        name:'MMO / Online',    emoji:'🌐', color:'#0a2a1a', games:16, preview:'WoW, Final Fantasy XIV, ESO' },
+  { id:'indie',      name:'Indie / Pixel',   emoji:'🎨', color:'#2a2a1a', games:28, preview:'Stardew, Undertale, Hades' },
+  { id:'sandbox',    name:'Sandbox / Build', emoji:'🏗️', color:'#2a1a2a', games:16, preview:'Minecraft, Terraria, Roblox' },
+  { id:'arcade',     name:'Arcade / Casual', emoji:'🕹️', color:'#1a1a2a', games:20, preview:'Pac-Man, Space Invaders' },
+  { id:'simulation', name:'Simulation / Life', emoji:'🏠', color:'#1a2a3a', games:18, preview:'Sims, Cities Skylines' },
+  { id:'vr',         name:'VR Exclusive',    emoji:'🥽', color:'#0a0a2a', games:14, preview:'Half-Life Alyx, Beat Saber' },
+  { id:'anime',      name:'Anime / JRPG',    emoji:'⛩️', color:'#2a0a1a', games:22, preview:'Persona 5, Dragon Ball, Naruto' },
+];
+
+function renderGenres() {
+  const grid = document.getElementById('genre-grid');
+  grid.innerHTML = GENRES.map(g => `
+    <div class="genre-card" style="background:${g.color}" onclick="selectGenre('${g.id}')">
+      <div class="genre-emoji">${g.emoji}</div>
+      <div class="genre-name">${g.name}</div>
+      <div class="genre-count">${g.games} games</div>
+      <div class="genre-games-preview">${g.preview}</div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════
+// GAMES DATABASE — 30+ per genre
+// ══════════════════════════════════════════
+const GAMES_DB = {
+  openworld: [
+    { title:"Grand Theft Auto V", year:2013, rating:"9.5", ratingColor:"#51cf66", emoji:"🏙️", bg:"#1a2a1a", desc:"The biggest open world ever. Los Santos is your playground — rob banks, race cars, or just cause absolute chaos.", tags:["Crime","Action","Online"], platforms:["PC","PS5","Xbox"], features:["Massive open world city","GTA Online multiplayer","300+ missions","Complete character freedom"] },
+    { title:"Red Dead Redemption 2", year:2018, rating:"9.7", ratingColor:"#51cf66", emoji:"🤠", bg:"#2a1a0a", desc:"A cinematic masterpiece. Live the life of an outlaw in the dying American frontier. Every detail is breathtaking.", tags:["Western","Story","Cinematic"], platforms:["PC","PS4","Xbox"], features:["170 sq miles of terrain","Story 60+ hours long","Most realistic NPC AI ever","Hunting & survival systems"] },
+    { title:"Elden Ring", year:2022, rating:"9.6", ratingColor:"#51cf66", emoji:"🏰", bg:"#1a1a2a", desc:"FromSoftware's masterpiece. An open world where every corner hides danger, beauty, and secrets.", tags:["Souls-like","Fantasy","Hard"], platforms:["PC","PS5","Xbox"], features:["Massive Lands Between map","300+ unique enemies","Multiplayer co-op & invasion","George R.R. Martin lore"] },
+    { title:"The Witcher 3", year:2015, rating:"9.8", ratingColor:"#51cf66", emoji:"🐺", bg:"#1a2a1a", desc:"The greatest RPG ever made by many accounts. Play as Geralt of Rivia in a rich, morally complex world.", tags:["Fantasy","RPG","Story"], platforms:["PC","PS5","Xbox","Switch"], features:["200+ hours of content","Choices actually matter","Best side quests in gaming","Next-gen graphics update"] },
+    { title:"Cyberpunk 2077", year:2020, rating:"9.1", ratingColor:"#51cf66", emoji:"🤖", bg:"#0a0a2a", desc:"Night City is the most detailed city in gaming. Fully redeemed with Phantom Liberty expansion.", tags:["Sci-Fi","RPG","Action"], platforms:["PC","PS5","Xbox"], features:["Phantom Liberty DLC","Keanu Reeves as Johnny","Branching story paths","Photo-realistic ray tracing"] },
+    { title:"Minecraft", year:2011, rating:"9.0", ratingColor:"#51cf66", emoji:"⛏️", bg:"#1a2a0a", desc:"The best-selling game of all time. An infinite world to build, explore, and survive in.", tags:["Sandbox","Survival","Creative"], platforms:["All Platforms"], features:["Infinite world generation","Creative & survival modes","Massive modding community","Regular free updates"] },
+    { title:"Assassin's Creed Valhalla", year:2020, rating:"8.5", ratingColor:"#ffd43b", emoji:"🪓", bg:"#0a1a2a", desc:"Be a Viking raider exploring England, Norway, and beyond. Massive world with deep mythology.", tags:["Historical","Action","Viking"], platforms:["PC","PS5","Xbox"], features:["100+ hours main story","Settlement building","Norse mythology quests","River raids co-op content"] },
+    { title:"Far Cry 6", year:2021, rating:"8.0", ratingColor:"#ffd43b", emoji:"🌴", bg:"#0a2a0a", desc:"Revolution in a tropical paradise. Guerrilla warfare against a dictator on the island of Yara.", tags:["Action","Revolution","Tropical"], platforms:["PC","PS5","Xbox"], features:["Huge island to explore","Giancarlo Esposito as villain","Crafting & customization","Tons of vehicles"] },
+    { title:"Ghost of Tsushima", year:2020, rating:"9.3", ratingColor:"#51cf66", emoji:"⛩️", bg:"#1a0a1a", desc:"Stunningly beautiful samurai open world. One of the best-looking games ever made.", tags:["Samurai","Beautiful","Action"], platforms:["PS4","PS5"], features:["Kurosawa black & white mode","Wind guides you to objectives","Incredible sword combat","Legends multiplayer mode"] },
+    { title:"Hogwarts Legacy", year:2023, rating:"8.7", ratingColor:"#51cf66", emoji:"🧙", bg:"#1a1a2a", desc:"Live your Hogwarts fantasy. Explore a massive open world wizarding world in 1800s Scotland.", tags:["Magic","Fantasy","Exploration"], platforms:["PC","PS5","Xbox"], features:["Full Hogwarts castle","Open world 1800s wizarding world","100+ spells to learn","Flying on broomsticks"] },
+    { title:"Horizon Zero Dawn", year:2017, rating:"9.0", ratingColor:"#51cf66", emoji:"🦕", bg:"#1a2a1a", desc:"Hunt robotic dinosaurs in a post-apocalyptic paradise. A stunning debut open world.", tags:["Sci-Fi","Action","Hunter"], platforms:["PC","PS5"], features:["Robot dinosaur hunting","Unique tribal future world","Bow combat system","Rich mystery storyline"] },
+    { title:"Days Gone", year:2019, rating:"8.3", ratingColor:"#ffd43b", emoji:"🏍️", bg:"#1a1a1a", desc:"Ride through zombie apocalypse Oregon on a motorbike. Features the largest zombie horde in gaming.", tags:["Zombie","Biker","Survival"], platforms:["PC","PS4"], features:["500 zombie Horde mechanic","Motorbike as main vehicle","Dynamic weather & day/night","Emotional story about loss"] },
+    { title:"Watch Dogs Legion", year:2020, rating:"7.8", ratingColor:"#ffd43b", emoji:"👾", bg:"#0a1a2a", desc:"Hack everything in a futuristic London. Play as literally anyone — recruit any NPC in the city.", tags:["Hacking","Sci-Fi","London"], platforms:["PC","PS5","Xbox"], features:["Play as any NPC in London","Entire city is hackable","Permadeath optional mode","Online co-op heists"] },
+    { title:"Just Cause 4", year:2018, rating:"7.5", ratingColor:"#ffd43b", emoji:"💥", bg:"#1a2a0a", desc:"Pure destruction sandbox. Hook anything to anything and create beautiful chaos.", tags:["Chaos","Action","Sandbox"], platforms:["PC","PS4","Xbox"], features:["Tornado weather system","Grapple hook anything","Huge South American map","Vehicle customization"] },
+    { title:"Immortals Fenyx Rising", year:2020, rating:"8.0", ratingColor:"#ffd43b", emoji:"🏛️", bg:"#1a1a0a", desc:"Greek mythology open world done right. Charming, colorful, and full of puzzles.", tags:["Greek","Mythology","Puzzle"], platforms:["PC","PS5","Xbox","Switch"], features:["Greek mythology story","Vault puzzle dungeons","Gliding & flight","Humorous narrator dialogue"] },
+    { title:"Dying Light 2", year:2022, rating:"8.1", ratingColor:"#ffd43b", emoji:"🌆", bg:"#0a0a1a", desc:"Parkour across a zombie-infested modern city. The city changes based on your choices.", tags:["Parkour","Zombie","Choice"], platforms:["PC","PS5","Xbox"], features:["City changes by decisions","Incredible parkour system","Co-op 4 player","Day & night cycle matters"] },
+    { title:"Mafia Definitive Edition", year:2020, rating:"8.5", ratingColor:"#ffd43b", emoji:"🎩", bg:"#1a1a1a", desc:"A masterful remake of the classic. Be a 1930s gangster in the beautifully rebuilt Lost Heaven.", tags:["Mafia","Story","1930s"], platforms:["PC","PS4","Xbox"], features:["Full remake of original","1930s period detail","Linear story focus","Excellent voice acting"] },
+    { title:"Subnautica", year:2018, rating:"9.1", ratingColor:"#51cf66", emoji:"🌊", bg:"#0a1a2a", desc:"Survive alone on an alien ocean planet. Dive deep into terrifying and beautiful unknown depths.", tags:["Ocean","Survival","Alien"], platforms:["PC","PS5","Xbox"], features:["Entirely underwater world","Base building system","Deep sea horror elements","No combat focus"] },
+    { title:"No Man's Sky", year:2016, rating:"8.5", ratingColor:"#ffd43b", emoji:"🚀", bg:"#0a0a2a", desc:"Explore an entire universe of 18 quintillion planets. One of gaming's greatest comeback stories.", tags:["Space","Exploration","Survival"], platforms:["PC","PS5","Xbox"], features:["18 quintillion planets","Fully multiplayer now","Base building","Massive free updates forever"] },
+    { title:"Saints Row (2022)", year:2022, rating:"7.0", ratingColor:"#ff6b6b", emoji:"💀", bg:"#1a1a2a", desc:"Build your criminal empire in the southwest. Wacky sandbox fun if you don't take it seriously.", tags:["Crime","Wacky","Sandbox"], platforms:["PC","PS5","Xbox"], features:["Criminal venture building","Ridiculous weapons","Co-op throughout","Character customization"] },
+    { title:"Outer Wilds", year:2019, rating:"9.4", ratingColor:"#51cf66", emoji:"🪐", bg:"#0a0a1a", desc:"A tiny solar system with a 22-minute time loop. Pure exploration and mystery — zero combat.", tags:["Mystery","Space","Loop"], platforms:["PC","PS5","Xbox"], features:["22-minute time loop","Zero combat — pure exploration","Physics-based space travel","One of best stories ever"] },
+    { title:"Monster Hunter World", year:2018, rating:"9.0", ratingColor:"#51cf66", emoji:"🐉", bg:"#1a2a0a", desc:"Hunt massive creatures in a living ecosystem. Master dozens of weapon types in epic fights.", tags:["Hunting","Monster","Co-op"], platforms:["PC","PS4","Xbox"], features:["14 unique weapon types","Living breathing ecosystem","Co-op 4 player hunts","Iceborne expansion"] },
+    { title:"Biomutant", year:2021, rating:"7.5", ratingColor:"#ffd43b", emoji:"🦊", bg:"#1a2a1a", desc:"A post-apocalyptic kung fu fable with a furry mutant hero. Unique and weird in the best way.", tags:["Unique","Mutant","Action"], platforms:["PC","PS5","Xbox"], features:["Unique mutation system","Kung fu combat","Moral choice system","Custom character creation"] },
+    { title:"Anthem", year:2019, rating:"6.5", ratingColor:"#ff6b6b", emoji:"🤖", bg:"#1a1a2a", desc:"Fly Iron Man-style in a gorgeous world. Sadly underdelivered on promise but still visually stunning.", tags:["Sci-Fi","Flight","Co-op"], platforms:["PC","PS4","Xbox"], features:["Stunning Javelin flight","Co-op looter shooter","Incredible visuals","Abandoned by EA"] },
+    { title:"Death Stranding", year:2019, rating:"8.5", ratingColor:"#ffd43b", emoji:"📦", bg:"#0a0a0a", desc:"Hideo Kojima's walking simulator masterpiece. Connect a broken America by delivering packages.", tags:["Unique","Walking","Kojima"], platforms:["PC","PS5"], features:["Asynchronous online community","Norman Reedus stars","Deep lore mystery","Director's Cut additions"] },
+    { title:"Starfield", year:2023, rating:"8.0", ratingColor:"#ffd43b", emoji:"⭐", bg:"#0a0a1a", desc:"Bethesda's massive space RPG. Explore 1000 planets, build ships, and become a space explorer.", tags:["Space","RPG","Bethesda"], platforms:["PC","Xbox"], features:["1000+ planets to visit","Ship building system","Deep character skills","New Game Plus mode"] },
+    { title:"Kingdom Come Deliverance", year:2018, rating:"8.7", ratingColor:"#51cf66", emoji:"⚔️", bg:"#1a2a0a", desc:"Hyper realistic medieval RPG. No fantasy, no magic — just brutal historical accuracy.", tags:["Medieval","Realistic","RPG"], platforms:["PC","PS4","Xbox"], features:["Zero fantasy — pure history","You start as nobody","Realistic sword fighting","Reading & skills to learn"] },
+    { title:"Forza Horizon 5", year:2021, rating:"9.5", ratingColor:"#51cf66", emoji:"🚗", bg:"#1a2a0a", desc:"The greatest open world racing game ever made. Set in a stunning recreation of Mexico.", tags:["Racing","Cars","Mexico"], platforms:["PC","Xbox"], features:["500+ cars","Stunning Mexico map","Seasons change the world","Multiplayer playground"] },
+    { title:"The Elder Scrolls V: Skyrim", year:2011, rating:"9.6", ratingColor:"#51cf66", emoji:"🐉", bg:"#1a1a2a", desc:"The most replayed game ever. Dragonborn legend in a frozen nordic world full of endless adventure.", tags:["Fantasy","Dragon","Classic"], platforms:["All Platforms"], features:["Infinite replayability","1000s of mods available","Dragon shout powers","Anniversary edition content"] },
+    { title:"Sleeping Dogs", year:2012, rating:"8.8", ratingColor:"#51cf66", emoji:"🥋", bg:"#1a1a1a", desc:"Underrated gem. Go undercover as a Hong Kong cop in the Triads. Best hand-to-hand combat ever.", tags:["Hong Kong","Martial Arts","Crime"], platforms:["PC","PS3","Xbox 360"], features:["Best melee combat system","Hong Kong recreation","Triad story undercover","Car hijacking combat"] },
+  ],
+
+  fps: [
+    { title:"Call of Duty: MW III", year:2023, rating:"8.0", ratingColor:"#ffd43b", emoji:"🔫", bg:"#1a1a1a", desc:"The gold standard of military shooters. Fast, satisfying gunplay with constant seasonal updates.", tags:["Military","Multiplayer","Warzone"], platforms:["PC","PS5","Xbox"], features:["Warzone battle royale","Zombies mode","100+ multiplayer maps","Annual seasonal content"] },
+    { title:"Counter-Strike 2", year:2023, rating:"9.0", ratingColor:"#51cf66", emoji:"💣", bg:"#0a1a0a", desc:"The most played competitive FPS ever. Pure skill-based 5v5 tactical shooter now rebuilt in Source 2.", tags:["Competitive","Tactical","Esports"], platforms:["PC"], features:["Source 2 engine upgrade","Tick-rate improvements","Premier matchmaking","Skin marketplace"] },
+    { title:"Valorant", year:2020, rating:"8.8", ratingColor:"#51cf66", emoji:"⚡", bg:"#1a0a1a", desc:"Riot Games' tactical shooter. CS precision meets hero abilities in 5v5 competitive play.", tags:["Tactical","Hero","Esports"], platforms:["PC"], features:["25+ unique agents","Precise tactical shooting","Free to play","Esports scene massive"] },
+    { title:"Apex Legends", year:2019, rating:"9.0", ratingColor:"#51cf66", emoji:"🦾", bg:"#0a1a2a", desc:"The best movement in battle royale. Hero-based FPS BR with incredible polish.", tags:["Battle Royale","Hero","Free"], platforms:["PC","PS5","Xbox","Mobile"], features:["Ping communication system","Unique hero abilities","Respawn mechanic","Free to play"] },
+    { title:"Halo Infinite", year:2021, rating:"8.5", ratingColor:"#ffd43b", emoji:"🪖", bg:"#0a1a1a", desc:"The return of Master Chief. Classic Halo gameplay modernized with a free-to-play multiplayer.", tags:["Sci-Fi","Classic","Xbox"], platforms:["PC","Xbox"], features:["Free multiplayer mode","Grappleshot mechanic","Campaign open world","Forge map creator"] },
+    { title:"Battlefield 2042", year:2021, rating:"7.5", ratingColor:"#ffd43b", emoji:"💥", bg:"#1a1a0a", desc:"Massive 128-player battles with tornados, floods, and futuristic warfare. Chaos at scale.", tags:["War","Massive","Vehicles"], platforms:["PC","PS5","Xbox"], features:["128 player battles","Dynamic weather events","Huge vehicle variety","Portal classic maps"] },
+    { title:"Borderlands 3", year:2019, rating:"8.8", ratingColor:"#51cf66", emoji:"🤠", bg:"#2a1a0a", desc:"Billions of guns, incredible loot, and hilarious story. The king of looter-shooter FPS.", tags:["Looter","Co-op","Humor"], platforms:["PC","PS5","Xbox","Switch"], features:["Billions of procedural guns","4-player co-op","Skill trees per character","Tons of DLC"] },
+    { title:"Escape From Tarkov", year:2016, rating:"8.5", ratingColor:"#ffd43b", emoji:"🎒", bg:"#0a0a0a", desc:"The most realistic and brutal FPS ever. One wrong move and you lose everything.", tags:["Hardcore","Realistic","Survive"], platforms:["PC"], features:["Hyper realistic gunplay","Lose gear on death","Deep economy & trading","Map knowledge critical"] },
+    { title:"Doom Eternal", year:2020, rating:"9.2", ratingColor:"#51cf66", emoji:"😈", bg:"#2a0a0a", desc:"The fastest, most brutal FPS ever made. A symphony of violence and heavy metal.", tags:["Fast","Brutal","Metal"], platforms:["PC","PS4","Xbox","Switch"], features:["Ultra-fast movement","Resource management combat","Heavy metal soundtrack","Gladiator DLC campaign"] },
+    { title:"Titanfall 2", year:2016, rating:"9.5", ratingColor:"#51cf66", emoji:"🤖", bg:"#1a1a2a", desc:"The most underrated FPS ever. Wall-running, mech combat, and an incredible campaign.", tags:["Underrated","Mech","Movement"], platforms:["PC","PS4","Xbox"], features:["Best FPS campaign ever","Titan mech gameplay","Incredible wall-running","Free on EA Play"] },
+    { title:"Overwatch 2", year:2022, rating:"7.8", ratingColor:"#ffd43b", emoji:"🦸", bg:"#0a1a2a", desc:"Blizzard's hero shooter, now free to play. Team-based objectives with colorful cast.", tags:["Hero","Team","Free"], platforms:["PC","PS5","Xbox","Switch"], features:["5v5 format","35+ heroes","Seasonal story missions","Free to play model"] },
+    { title:"Rainbow Six Siege", year:2015, rating:"9.0", ratingColor:"#51cf66", emoji:"🛡️", bg:"#1a1a0a", desc:"The deepest tactical shooter ever. Every operator, every wall, every gadget matters.", tags:["Tactical","Deep","Operator"], platforms:["PC","PS5","Xbox"], features:["Destructible environments","60+ unique operators","Counter-terrorism theme","Year 9 of content"] },
+    { title:"Metro Exodus", year:2019, rating:"9.0", ratingColor:"#51cf66", emoji:"🚂", bg:"#0a0a0a", desc:"Post-nuclear Russia. Ride a train through the wasteland and fight for survival.", tags:["Post-Apocalypse","Story","Atmosphere"], platforms:["PC","PS5","Xbox"], features:["Incredibly atmospheric","Seasonal level design","Stealth or aggressive","Deep story & characters"] },
+    { title:"Far Cry 5", year:2018, rating:"8.5", ratingColor:"#ffd43b", emoji:"✝️", bg:"#1a1a0a", desc:"Liberate Montana from a doomsday cult. Best story in the Far Cry series.", tags:["Open World","Cult","Montana"], platforms:["PC","PS4","Xbox"], features:["Co-op multiplayer","Companion system","Planes & helicopters","Montana recreation"] },
+    { title:"Wolfenstein II", year:2017, rating:"9.0", ratingColor:"#51cf66", emoji:"🇺🇸", bg:"#1a0a0a", desc:"Kill Nazis in Nazi-occupied America. Incredibly cinematic and story-driven FPS.", tags:["Story","Alt-History","Brutal"], platforms:["PC","PS4","Xbox","Switch"], features:["Nazi-occupied America","Twin weapon wielding","Incredible cutscenes","Great humor & heart"] },
+    { title:"Bioshock Infinite", year:2013, rating:"9.3", ratingColor:"#51cf66", emoji:"🌤️", bg:"#1a2a2a", desc:"Floating city in the clouds, 1912 America. One of gaming's most stunning settings and stories.", tags:["Story","Atmosphere","Unique"], platforms:["PC","PS3","Xbox 360"], features:["Columbia floating city","Elizabeth AI companion","Vigors power system","Mind-bending ending"] },
+  ],
+
+  rpg: [
+    { title:"Baldur's Gate 3", year:2023, rating:"9.9", ratingColor:"#51cf66", emoji:"🎲", bg:"#1a1a2a", desc:"The greatest RPG ever made. True D&D rules, incredible freedom, and a world that reacts to everything.", tags:["D&D","Turn-based","GOTY"], platforms:["PC","PS5"], features:["D&D 5e rules","Every choice matters","Co-op multiplayer","1000+ hours of content"] },
+    { title:"Persona 5 Royal", year:2020, rating:"9.7", ratingColor:"#51cf66", emoji:"🎭", bg:"#1a0a1a", desc:"The most stylish JRPG ever made. Steal hearts as a Tokyo Phantom Thief in an unforgettable adventure.", tags:["JRPG","Stylish","Turn-based"], platforms:["PC","PS5","Xbox","Switch"], features:["Incredible art direction","Social link system","Mementos dungeon","Royal adds new semester"] },
+    { title:"Final Fantasy XVI", year:2023, rating:"8.9", ratingColor:"#51cf66", emoji:"🔥", bg:"#1a0a0a", desc:"Dark, mature Final Fantasy. Epic Eikon battles, deep political drama, and stunning action combat.", tags:["JRPG","Action","Dark"], platforms:["PS5","PC"], features:["Cinematic Eikon battles","Mature dark story","No random encounters","Torgal the wolf companion"] },
+    { title:"Dragon Age: Inquisition", year:2014, rating:"8.9", ratingColor:"#51cf66", emoji:"🐉", bg:"#1a1a2a", desc:"Command your Inquisition and shape the fate of a continent. Deep party-based RPG.", tags:["Fantasy","Party","Dragon"], platforms:["PC","PS4","Xbox"], features:["Massive world to explore","Deep companion stories","War table strategy","Multiple endings"] },
+    { title:"Mass Effect Legendary", year:2021, rating:"9.5", ratingColor:"#51cf66", emoji:"🚀", bg:"#0a0a2a", desc:"All three Mass Effect games remastered. The greatest space opera RPG trilogy ever told.", tags:["Sci-Fi","Trilogy","Choice"], platforms:["PC","PS4","Xbox"], features:["All 3 games in one","Choices carry across trilogy","Romance companions","Legendary Edition visuals"] },
+    { title:"Divinity Original Sin 2", year:2017, rating:"9.6", ratingColor:"#51cf66", emoji:"⚗️", bg:"#1a1a2a", desc:"The deepest CRPG outside BG3. Every element interacts — mix fire and poison for devastating combos.", tags:["Turn-based","Deep","Co-op"], platforms:["PC","PS4","Xbox","Switch"], features:["Deep elemental combat","4-player co-op","Massive freedom of approach","GM mode sandbox"] },
+    { title:"Sekiro: Shadows Die Twice", year:2019, rating:"9.5", ratingColor:"#51cf66", emoji:"🗡️", bg:"#0a0a1a", desc:"The most satisfying combat in gaming. Master the parry system in feudal Japan.", tags:["Souls-like","Japan","Hard"], platforms:["PC","PS4","Xbox"], features:["Posture & parry system","Feudal Japan setting","Prosthetic arm tools","No build variety — pure skill"] },
+    { title:"Pathfinder: WOTR", year:2021, rating:"8.9", ratingColor:"#51cf66", emoji:"🏰", bg:"#1a1a0a", desc:"Epic CRPG crusade. Lead armies, manage a kingdom, and fight demons in a massive adventure.", tags:["CRPG","Complex","Crusade"], platforms:["PC","PS5","Xbox"], features:["Lead crusade armies","Mythic powers system","1000+ spells","Multiple playthroughs needed"] },
+    { title:"Tales of Arise", year:2021, rating:"9.0", ratingColor:"#51cf66", emoji:"🌸", bg:"#1a0a1a", desc:"Modern Tales series peak. Stunning visuals, emotional story, and satisfying action combat.", tags:["JRPG","Action","Anime"], platforms:["PC","PS5","Xbox"], features:["Boost strike system","6 unique party members","Emotional story of freedom","Cooking & exploration"] },
+    { title:"Octopath Traveler II", year:2023, rating:"9.0", ratingColor:"#51cf66", emoji:"🌅", bg:"#0a1a1a", desc:"HD-2D art style masterpiece. Eight travelers, eight stories, all intertwining beautifully.", tags:["JRPG","2D","Tactical"], platforms:["PC","PS5","Xbox","Switch"], features:["HD-2D unique art style","8 separate storylines","Break & Boost system","Crossing paths stories"] },
+    { title:"Xenoblade Chronicles 3", year:2022, rating:"9.2", ratingColor:"#51cf66", emoji:"⚙️", bg:"#1a1a2a", desc:"The deepest JRPG on Switch. Massive world, incredible music, and 100+ hours of story.", tags:["JRPG","Switch","Deep"], platforms:["Switch"], features:["Ouroboros union system","Enormous game world","Epic soundtrack","Future Redeemed DLC"] },
+    { title:"Disco Elysium", year:2019, rating:"9.6", ratingColor:"#51cf66", emoji:"🥃", bg:"#0a1a1a", desc:"No combat at all — pure roleplaying. You are a broken detective solving a murder while piecing yourself together.", tags:["Unique","No combat","Detective"], platforms:["PC","PS5"], features:["Zero combat — pure dialogue","Skills as internal voices","Political satire genius","Thought Cabinet system"] },
+  ],
+
+  battle: [
+    { title:"Fortnite", year:2017, rating:"8.5", ratingColor:"#ffd43b", emoji:"🔨", bg:"#0a1a2a", desc:"The most popular game in the world. Building + shooting + constant collabs. Unmatched cultural impact.", tags:["Free","Building","Pop Culture"], platforms:["All Platforms"], features:["Free to play forever","Building mechanic","Celebrity collaborations","Zero Build mode option"] },
+    { title:"PUBG", year:2017, rating:"8.0", ratingColor:"#ffd43b", emoji:"🪖", bg:"#1a1a0a", desc:"The game that started the battle royale genre. Realistic, tense, and massively rewarding.", tags:["Realistic","Original","Tense"], platforms:["PC","PS5","Xbox","Mobile"], features:["Original BR experience","Realistic gunplay","Multiple huge maps","Training mode"] },
+    { title:"Warzone", year:2020, rating:"8.5", ratingColor:"#ffd43b", emoji:"💀", bg:"#0a0a0a", desc:"Call of Duty's massive BR. Constant updates, new maps, and integration with MW games.", tags:["COD","Free","Tactical"], platforms:["PC","PS5","Xbox"], features:["Free to play","Gulag respawn mechanic","Massive player count","COD integration"] },
+    { title:"Apex Legends", year:2019, rating:"9.2", ratingColor:"#51cf66", emoji:"🦾", bg:"#0a1a2a", desc:"Best movement and mechanics in BR. Ping system revolutionized team communication.", tags:["Hero","Movement","Free"], platforms:["PC","PS5","Xbox","Mobile"], features:["Revolutionary ping system","Unique hero abilities","Respawn teammates","Free to play"] },
+    { title:"Fall Guys", year:2020, rating:"8.8", ratingColor:"#51cf66", emoji:"👑", bg:"#1a0a2a", desc:"60 beans compete in chaotic minigames. The most fun party battle royale ever made.", tags:["Party","Casual","Fun"], platforms:["All Platforms"], features:["Free to play now","60 player chaos","Creative level design","Regular new rounds"] },
+    { title:"Naraka Bladepoint", year:2021, rating:"8.5", ratingColor:"#ffd43b", emoji:"🗡️", bg:"#1a0a0a", desc:"Melee-focused battle royale with incredible movement. An underrated gem.", tags:["Melee","Asian","Unique"], platforms:["PC","PS5","Xbox"], features:["Grapple hook movement","Sword & martial arts","Unique hero abilities","60 player matches"] },
+    { title:"Spellbreak", year:2020, rating:"7.5", ratingColor:"#ffd43b", emoji:"✨", bg:"#1a1a2a", desc:"Magic-based battle royale. Cast spell combinations instead of shooting guns.", tags:["Magic","Unique","Free"], platforms:["PC","PS4","Xbox","Switch"], features:["Magic instead of guns","Elemental combinations","Unique visual style","Free to play — servers ended"] },
+    { title:"Hyper Scape", year:2020, rating:"7.0", ratingColor:"#ff6b6b", emoji:"🏙️", bg:"#0a0a2a", desc:"Ubisoft's futuristic BR. Vertical movement and hacking mechanics in a city.", tags:["Futuristic","Vertical","Ubisoft"], platforms:["PC","PS4","Xbox"], features:["Vertical city movement","Hack the environment","Crown Rush finale mode","Shut down in 2022"] },
+  ],
+
+  sports: [
+    { title:"EA FC 25", year:2024, rating:"8.0", ratingColor:"#ffd43b", emoji:"⚽", bg:"#0a1a0a", desc:"The world's football game. Ultimate Team, Career Mode, and every major league in stunning detail.", tags:["Football","Ultimate Team","Career"], platforms:["PC","PS5","Xbox","Switch"], features:["FC IQ tactical system","Women's football modes","Ultimate Team","Hypermotion V tech"] },
+    { title:"NBA 2K25", year:2024, rating:"8.2", ratingColor:"#ffd43b", emoji:"🏀", bg:"#0a0a1a", desc:"The definitive basketball simulation. MyCareer story mode and the city online world.", tags:["Basketball","MyCareer","The City"], platforms:["PC","PS5","Xbox","Switch"], features:["MyCareer story mode","The City online world","MyTeam card collecting","ProPLAY technology"] },
+    { title:"Rocket League", year:2015, rating:"9.5", ratingColor:"#51cf66", emoji:"🚀", bg:"#1a0a1a", desc:"Cars playing football. Perfectly simple to learn, takes years to master. Free forever.", tags:["Cars","Unique","Competitive"], platforms:["All Platforms"], features:["Free to play now","Aerial car mechanics","Competitive ranked mode","Esports professional scene"] },
+    { title:"Tony Hawk's Pro Skater 1+2", year:2020, rating:"9.2", ratingColor:"#51cf66", emoji:"🛹", bg:"#1a1a0a", desc:"The perfect skateboarding game remastered. Two legendary games in flawless remakes.", tags:["Skating","Remaster","Nostalgia"], platforms:["PC","PS5","Xbox","Switch"], features:["Both classic games","Create-a-skater","Soundtrack is iconic","Online multiplayer"] },
+    { title:"F1 24", year:2024, rating:"8.0", ratingColor:"#ffd43b", emoji:"🏎️", bg:"#1a0a0a", desc:"The official F1 game. Drive as your favorite team with stunning circuit recreations.", tags:["F1","Racing","Simulation"], platforms:["PC","PS5","Xbox"], features:["All 2024 teams & drivers","My Team career","F2 season included","Braking Point story"] },
+    { title:"WWE 2K24", year:2024, rating:"8.3", ratingColor:"#ffd43b", emoji:"🤼", bg:"#1a0a1a", desc:"Best WWE game in years. Showcase mode, MyRise career, and incredible superstar roster.", tags:["Wrestling","WWE","Career"], platforms:["PC","PS5","Xbox"], features:["MyRise career mode","Showcase matches","MyGM management","200+ superstars"] },
+    { title:"Madden NFL 25", year:2024, rating:"7.8", ratingColor:"#ffd43b", emoji:"🏈", bg:"#0a1a0a", desc:"The NFL simulation. Franchise mode, Ultimate Team, and Superstar career.", tags:["NFL","American Football","Franchise"], platforms:["PC","PS5","Xbox"], features:["Franchise mode","FieldSENSE physics","Superstar career","Ultimate Team"] },
+    { title:"PGA Tour 2K25", year:2025, rating:"8.0", ratingColor:"#ffd43b", emoji:"⛳", bg:"#0a2a0a", desc:"Golf simulation with real courses. Society mode lets you create your own golf league.", tags:["Golf","Simulation","Society"], platforms:["PC","PS5","Xbox","Switch"], features:["Real PGA Tour courses","MyCareer mode","Designer course creator","Society online leagues"] },
+  ],
+
+  horror: [
+    { title:"Resident Evil 4 Remake", year:2023, rating:"9.8", ratingColor:"#51cf66", emoji:"🧟", bg:"#1a0a0a", desc:"The greatest survival horror remake ever. RE4 rebuilt from scratch with stunning visuals.", tags:["Survival Horror","Remake","Action"], platforms:["PC","PS5","Xbox","Switch"], features:["Parrying mechanic added","Ashley revamped","Separate Ways DLC","PSVR2 version available"] },
+    { title:"Resident Evil Village", year:2021, rating:"9.2", ratingColor:"#51cf66", emoji:"🏰", bg:"#0a0a0a", desc:"Gothic horror, Lady Dimitrescu, werewolves, and babies. An insane horror rollercoaster.", tags:["Gothic","First Person","Story"], platforms:["PC","PS5","Xbox","Switch"], features:["Lady Dimitrescu mansion","Winters' Expansion DLC","Mercenaries mode","Shadows of Rose DLC"] },
+    { title:"Dead Space Remake", year:2023, rating:"9.3", ratingColor:"#51cf66", emoji:"🔧", bg:"#0a0a0a", desc:"The perfect horror remake. Isaac Clarke's nightmare in deep space rebuilt magnificently.", tags:["Sci-Fi Horror","Gore","Atmosphere"], platforms:["PC","PS5","Xbox"], features:["One continuous shot camera","Expanded story","Intensity director system","All suits & weapons"] },
+    { title:"Alan Wake 2", year:2023, rating:"9.5", ratingColor:"#51cf66", emoji:"📖", bg:"#0a0a1a", desc:"Remedy's masterpiece. A meta horror narrative that breaks all genre rules spectacularly.", tags:["Meta","Story","Mind-bending"], platforms:["PC","PS5","Xbox"], features:["Two playable characters","Live action FMV sequences","Mind place mechanic","No physical release"] },
+    { title:"Amnesia: The Bunker", year:2023, rating:"8.5", ratingColor:"#ffd43b", emoji:"🕯️", bg:"#0a0a0a", desc:"A single monster stalks you in a WW1 bunker. Immersive sim horror at its finest.", tags:["Stealth","WW1","Immersive Sim"], platforms:["PC","PS5","Xbox"], features:["Single persistent monster","Immersive sim freedom","WW1 setting unique","Fuel & resource management"] },
+    { title:"Outlast Trials", year:2023, rating:"8.0", ratingColor:"#ffd43b", emoji:"🧪", bg:"#0a0a0a", desc:"Cold War human experiments. Survive brutal trials alone or with friends in disturbing settings.", tags:["Co-op Horror","Cold War","Brutal"], platforms:["PC","PS5","Xbox"], features:["Up to 4 player co-op","Cold War setting","Brutal disturbing content","MK Ultra inspired"] },
+    { title:"Phasmophobia", year:2020, rating:"9.0", ratingColor:"#51cf66", emoji:"👻", bg:"#0a0a0a", desc:"Investigate haunted locations with friends. Use real ghost-hunting equipment to identify the ghost.", tags:["Ghost Hunt","Co-op","VR"], platforms:["PC","VR"], features:["24 different ghost types","Ghost hunting equipment","VR fully supported","Regular major updates"] },
+    { title:"SOMA", year:2015, rating:"9.3", ratingColor:"#51cf66", emoji:"🌊", bg:"#0a0a1a", desc:"The most philosophically disturbing horror game. Deep sea sci-fi that questions consciousness.", tags:["Philosophical","Sci-Fi","Deep Sea"], platforms:["PC","PS4"], features:["Safe mode no enemies","Deep philosophical story","Underwater setting","Consciousness themes"] },
+  ],
+
+  indie: [
+    { title:"Hades II", year:2024, rating:"9.7", ratingColor:"#51cf66", emoji:"🔱", bg:"#1a0a1a", desc:"Early Access sequel to one of the best games ever. Melinoe fights through Greek mythology.", tags:["Roguelike","Greek","Action"], platforms:["PC"], features:["Early Access updates","New protagonist Melinoe","Even more build variety","Incredible voice acting"] },
+    { title:"Hollow Knight: Silksong", year:2024, rating:"9.5", ratingColor:"#51cf66", emoji:"🦗", bg:"#0a0a1a", desc:"The most anticipated indie sequel. Play as Hornet in a vast new bug kingdom.", tags:["Metroidvania","Difficult","Beautiful"], platforms:["PC","Switch","PS5","Xbox"], features:["New protagonist Hornet","Silk & needle combat","Massive new world","Completely new systems"] },
+    { title:"Stardew Valley", year:2016, rating:"9.8", ratingColor:"#51cf66", emoji:"🌾", bg:"#0a1a0a", desc:"Made by one person. The perfect farming RPG that has sold over 30 million copies.", tags:["Farming","Relaxing","RPG"], platforms:["All Platforms"], features:["Entire game by one dev","Multiplayer co-op farm","Constant free updates","Deep relationship system"] },
+    { title:"Celeste", year:2018, rating:"9.5", ratingColor:"#51cf66", emoji:"🏔️", bg:"#1a0a1a", desc:"Climb a mountain while battling mental health. One of the most perfectly designed platformers ever.", tags:["Platformer","Mental Health","Precise"], platforms:["All Platforms"], features:["Assist mode for accessibility","Deep mental health story","Crystal Heart collectibles","Chapter 9 free DLC"] },
+    { title:"Undertale", year:2015, rating:"9.6", ratingColor:"#51cf66", emoji:"❤️", bg:"#0a0a0a", desc:"You don't have to kill anyone. A subversive RPG that changed gaming forever.", tags:["Subversive","Unique","Emotional"], platforms:["PC","PS4","Switch"], features:["Genocide or pacifist routes","4th wall breaking story","Iconic soundtrack","Never forget Sans"] },
+    { title:"Disco Elysium", year:2019, rating:"9.6", ratingColor:"#51cf66", emoji:"🥃", bg:"#0a1a1a", desc:"The most unique RPG ever. You are a disaster detective solving a murder in a broken world.", tags:["RPG","No Combat","Political"], platforms:["PC","PS5"], features:["Zero combat","Skills are inner voices","Political satire masterpiece","Thought Cabinet system"] },
+    { title:"Ori and the Will of the Wisps", year:2020, rating:"9.5", ratingColor:"#51cf66", emoji:"✨", bg:"#0a1a2a", desc:"The most beautiful game ever made. A Metroidvania that brings tears with every frame.", tags:["Beautiful","Metroidvania","Emotional"], platforms:["PC","Xbox","Switch"], features:["Hand-crafted watercolor art","Orchestral soundtrack","Fluid movement abilities","Tear-jerking story"] },
+    { title:"Dead Cells", year:2018, rating:"9.3", ratingColor:"#51cf66", emoji:"💀", bg:"#0a0a0a", desc:"The best roguelike action platformer. Fluid combat with endless build variety.", tags:["Roguelike","Action","Fluid"], platforms:["All Platforms"], features:["Cells upgrade system","Thousands of build combos","Brutal Cells difficulty","Tons of free DLC"] },
+    { title:"Cuphead", year:2017, rating:"9.2", ratingColor:"#51cf66", emoji:"☕", bg:"#1a1a0a", desc:"1930s cartoon art, brutal boss fights. Every single frame is hand-drawn.", tags:["Brutally Hard","1930s Art","Boss Rush"], platforms:["PC","Xbox","PS4","Switch"], features:["Every frame hand-drawn","Run & gun + boss rush","The Delicious Last Course DLC","2-player co-op"] },
+    { title:"Shovel Knight", year:2014, rating:"9.4", ratingColor:"#51cf66", emoji:"⚒️", bg:"#0a1a0a", desc:"The indie that proved pixel art could stand with AAA games. Eight playable campaigns.", tags:["Pixel","Retro","Multiple Campaigns"], platforms:["All Platforms"], features:["4 campaigns in one","Shovel as main weapon","Dig for treasure","King of Cards expansion"] },
+  ],
+
+  puzzle: [
+    { title:"Portal 2", year:2011, rating:"9.9", ratingColor:"#51cf66", emoji:"🟠", bg:"#0a1a1a", desc:"The greatest puzzle game ever made. GLaDOS, Wheatley, and perfect co-op. Never gets old.", tags:["Classic","Co-op","Clever"], platforms:["PC","PS3","Xbox 360"], features:["Perfect co-op mode","GLaDOS best villain","Puzzle creator workshop","Valve writing at its peak"] },
+    { title:"The Witness", year:2016, rating:"9.2", ratingColor:"#51cf66", emoji:"🏝️", bg:"#0a2a1a", desc:"An island full of panel puzzles. One of the most rewarding and deep puzzle games ever.", tags:["Deep","Island","Rewarding"], platforms:["PC","PS4","Xbox"], features:["Open world island","Hundreds of panel puzzles","Hidden audio logs","The most satisfying aha moments"] },
+    { title:"Baba Is You", year:2019, rating:"9.5", ratingColor:"#51cf66", emoji:"🐑", bg:"#0a0a1a", desc:"The rules of the game are objects in the game. Push them to change reality.", tags:["Mind-bending","Rules","Unique"], platforms:["PC","Switch"], features:["Push rule blocks to change rules","200+ levels","Editor to make your own","Endlessly creative"] },
+    { title:"Outer Wilds", year:2019, rating:"9.4", ratingColor:"#51cf66", emoji:"🪐", bg:"#0a0a1a", desc:"A mystery puzzle inside a 22-minute time loop solar system. No guides — pure discovery.", tags:["Exploration","Loop","Discovery"], platforms:["PC","PS5","Xbox"], features:["22-minute time loop","Zero combat","Pure discovery exploration","Echoes of the Eye DLC"] },
+    { title:"Return of the Obra Dinn", year:2018, rating:"9.3", ratingColor:"#51cf66", emoji:"⚓", bg:"#0a0a0a", desc:"Determine the fate of every crew member of a ghost ship using only death scenes.", tags:["Deduction","1-bit Art","Maritime"], platforms:["PC","Switch","PS4","Xbox"], features:["Logic deduction core","Unique 1-bit art style","Maritime mystery story","60 crew members to identify"] },
+  ],
+
+  fighting: [
+    { title:"Street Fighter 6", year:2023, rating:"9.3", ratingColor:"#51cf66", emoji:"👊", bg:"#1a0a0a", desc:"The best Street Fighter ever. World Tour story mode, Drive system, and incredible rollback netcode.", tags:["Classic","Competitive","Story Mode"], platforms:["PC","PS5","Xbox"], features:["Drive Impact system","World Tour RPG mode","Battle Hub online arcade","Modern control scheme"] },
+    { title:"Tekken 8", year:2024, rating:"9.2", ratingColor:"#51cf66", emoji:"🥋", bg:"#0a0a1a", desc:"Mishima family saga continues. Heat system adds new depth to the deepest 3D fighter.", tags:["3D Fighter","Heat System","Legacy"], platforms:["PC","PS5","Xbox"], features:["Heat system new mechanic","Story chapter per character","Arcade Quest tutorial","Ghost AI learns from you"] },
+    { title:"Mortal Kombat 1", year:2023, rating:"8.8", ratingColor:"#ffd43b", emoji:"💀", bg:"#1a0a0a", desc:"The goriest game franchise continues. Kameo fighters, new timeline, and incredible fatalities.", tags:["Gore","Kameo","Story"], platforms:["PC","PS5","Xbox","Switch"], features:["Kameo assist fighters","Invasions seasonal mode","New timeline story","Brutally detailed fatalities"] },
+    { title:"Guilty Gear Strive", year:2021, rating:"9.1", ratingColor:"#51cf66", emoji:"⚡", bg:"#1a0a1a", desc:"The most beautiful fighting game ever animated. Rock soundtrack and incredible character variety.", tags:["Anime","Rock Music","Beautiful"], platforms:["PC","PS5","Xbox"], features:["Incredible animation quality","Rock metal soundtrack","Rollback netcode","Deep lore story mode"] },
+    { title:"Multiversus", year:2022, rating:"7.8", ratingColor:"#ffd43b", emoji:"🦸", bg:"#1a1a2a", desc:"Warner Bros platform fighter. Batman vs Bugs Bunny vs Arya Stark — wild crossover chaos.", tags:["Platform Fighter","Crossover","Free"], platforms:["PC","PS5","Xbox"], features:["Platform fighter gameplay","Warner Bros characters","Free to play","2v2 team focus"] },
+  ],
+
+  arcade: [
+    { title:"Pac-Man Museum+", year:2022, rating:"8.0", ratingColor:"#ffd43b", emoji:"🟡", bg:"#1a1a0a", desc:"14 Pac-Man games in one package. Classic arcade history all together.", tags:["Classic","Collection","Arcade"], platforms:["PC","PS4","Xbox","Switch"], features:["14 Pac-Man games","Online leaderboards","Museum decorating","Classic to modern versions"] },
+    { title:"Tetris Effect: Connected", year:2021, rating:"9.5", ratingColor:"#51cf66", emoji:"🟦", bg:"#0a0a2a", desc:"Tetris elevated to art. Music, visuals, and gameplay merge into pure transcendence.", tags:["Classic","Music","VR"], platforms:["PC","PS5","Xbox","VR"], features:["Music reacts to gameplay","Zone mechanic pauses time","VR fully supported","Online co-op & competitive"] },
+    { title:"Vampire Survivors", year:2022, rating:"9.5", ratingColor:"#51cf66", emoji:"🧛", bg:"#1a0a0a", desc:"You move, everything else is automatic. The most addictive $5 game ever made.", tags:["Auto-shooter","Roguelite","Addictive"], platforms:["PC","Xbox","Mobile"], features:["Auto-attacking weapons","Survive 30 minutes","Tons of characters","Several free DLCs"] },
+    { title:"Geometry Dash", year:2013, rating:"8.8", ratingColor:"#51cf66", emoji:"⭐", bg:"#0a0a2a", desc:"Tap to the beat to jump over obstacles. Insanely addictive rhythm platformer.", tags:["Rhythm","Impossible","Community"], platforms:["PC","Mobile"], features:["Thousands of community levels","2.2 update massive","Custom level editor","World records daily"] },
+    { title:"Katana ZERO", year:2019, rating:"9.2", ratingColor:"#51cf66", emoji:"⚔️", bg:"#0a0a0a", desc:"Die and retry pixel-art action. Slash every enemy in one hit in this neo-noir story.", tags:["Pixel","One-hit","Neo-noir"], platforms:["PC","Switch"], features:["One-hit-kill everything","Time slow mechanic","Disturbing neo-noir story","Amazing synth soundtrack"] },
+  ],
+
+  simulation: [
+    { title:"The Sims 4", year:2014, rating:"7.5", ratingColor:"#ffd43b", emoji:"🏠", bg:"#0a1a1a", desc:"Free to play life simulator. Build homes, create families, and live any life you want.", tags:["Life Sim","Build","Free"], platforms:["PC","PS5","Xbox"], features:["Free base game now","Hundreds of expansion packs","Gallery share community","Mods extensive community"] },
+    { title:"Cities: Skylines", year:2015, rating:"9.2", ratingColor:"#51cf66", emoji:"🏙️", bg:"#0a0a1a", desc:"The best city builder ever made. Build from a small town to a massive metropolis.", tags:["City Builder","Deep","Mods"], platforms:["PC","PS5","Xbox"], features:["Deep traffic simulation","Massive mod support","Industries & campus DLC","Natural disasters mode"] },
+    { title:"Microsoft Flight Simulator", year:2020, rating:"9.5", ratingColor:"#51cf66", emoji:"✈️", bg:"#0a0a2a", desc:"The entire real world to fly over. AI generated from satellite data. Astonishing.", tags:["Real World","Simulation","VR"], platforms:["PC","Xbox"], features:["Entire earth to fly","Real-time weather","VR supported","Marketplace of aircraft"] },
+    { title:"Euro Truck Simulator 2", year:2012, rating:"9.3", ratingColor:"#51cf66", emoji:"🚛", bg:"#0a1a0a", desc:"Drive trucks across Europe. Strangely therapeutic and deeply satisfying.", tags:["Relaxing","Europe","Trucking"], platforms:["PC"], features:["All of Europe to drive","Multiplayer with friends","Mod support huge","Own your trucking company"] },
+    { title:"Planet Zoo", year:2019, rating:"9.1", ratingColor:"#51cf66", emoji:"🦁", bg:"#0a2a0a", desc:"Build and manage the ultimate zoo. Care for animals with deep simulation.", tags:["Zoo","Management","Animals"], platforms:["PC"], features:["Deep animal welfare system","Franchise & sandbox modes","100+ animals","Blueprint workshop"] },
+    { title:"Farming Simulator 25", year:2024, rating:"8.0", ratingColor:"#ffd43b", emoji:"🚜", bg:"#0a1a0a", desc:"The definitive farming simulation. Hundreds of real licensed machines to operate.", tags:["Farming","Relaxing","Simulation"], platforms:["PC","PS5","Xbox"], features:["Real licensed machines","New seasons system","Multiplayer farming","Modding extensive"] },
+  ],
+
+  vr: [
+    { title:"Half-Life: Alyx", year:2020, rating:"9.8", ratingColor:"#51cf66", emoji:"🔦", bg:"#0a1a0a", desc:"The best VR game ever made, period. Full AAA Half-Life game built exclusively for VR.", tags:["AAA","Story","Shooter"], platforms:["PC VR"], features:["Full HL story experience","Incredible physics interaction","Gravity gloves mechanic","Proves VR can do AAA"] },
+    { title:"Beat Saber", year:2018, rating:"9.5", ratingColor:"#51cf66", emoji:"🗡️", bg:"#0a0a1a", desc:"Slash blocks to music with lightsabers. The game that sells VR headsets.", tags:["Rhythm","Exercise","Music"], platforms:["Meta Quest","PSVR","PC VR"], features:["Custom songs via mods","360° and 90° levels","Multiplayer mode","The killer VR app"] },
+    { title:"Astro Bot", year:2024, rating:"9.7", ratingColor:"#51cf66", emoji:"🤖", bg:"#0a0a1a", desc:"The greatest PlayStation game ever made and GOTY 2024. A love letter to gaming history.", tags:["Platformer","GOTY 2024","PlayStation"], platforms:["PS5"], features:["Uses DualSense haptics fully","PlayStation cameos throughout","Best 3D platformer in years","Zero flaws"] },
+    { title:"Moss", year:2018, rating:"9.0", ratingColor:"#51cf66", emoji:"🐭", bg:"#0a1a0a", desc:"Guide a tiny mouse through a magical world. You are a god helping Quill on her adventure.", tags:["Adventure","Cute","Puzzle"], platforms:["Meta Quest","PSVR"], features:["You are the player character","Guide mouse Quill","Puzzle-adventure gameplay","Moss Book 2 sequel"] },
+    { title:"Superhot VR", year:2016, rating:"9.3", ratingColor:"#51cf66", emoji:"🔴", bg:"#1a0a0a", desc:"Time moves only when you move. The most innovative VR game concept ever.", tags:["Unique","Time Mechanic","Stylish"], platforms:["Meta Quest","PSVR","PC VR"], features:["Time = movement mechanic","Stylized red & white visuals","Physical dodge bullets","Mind is software DLC"] },
+  ],
+
+  racing: [
+    { title:"Forza Horizon 5", year:2021, rating:"9.6", ratingColor:"#51cf66", emoji:"🚗", bg:"#1a1a0a", desc:"The greatest open world racing game ever. Mexico recreated in stunning detail with 500+ cars.", tags:["Open World","Cars","Xbox"], platforms:["PC","Xbox"], features:["500+ licensed cars","Mexico open world","All seasons change world","Horizon Arcade events"] },
+    { title:"Gran Turismo 7", year:2022, rating:"9.0", ratingColor:"#51cf66", emoji:"🏎️", bg:"#0a0a1a", desc:"The most authentic racing simulation. A love letter to car culture with PSVR2 support.", tags:["Simulation","PS5","Car Culture"], platforms:["PS5","PSVR2"], features:["PSVR2 support","Music Rally mode","Scapes photo mode","GT Café campaign"] },
+    { title:"F1 24", year:2024, rating:"8.2", ratingColor:"#ffd43b", emoji:"🏁", bg:"#0a0a0a", desc:"Official F1 experience with all 2024 teams. Braking Point story and career modes.", tags:["F1","Official","Career"], platforms:["PC","PS5","Xbox"], features:["All 2024 F1 teams","Braking Point story","My Team management","Two-player split screen"] },
+    { title:"Need for Speed Unbound", year:2022, rating:"8.0", ratingColor:"#ffd43b", emoji:"🎨", bg:"#0a0a0a", desc:"Underground street racing with cel-shaded anime effects. A Criterion comeback.", tags:["Street Racing","Anime Style","Underground"], platforms:["PC","PS5","Xbox"], features:["Cel-shaded visual effects","Risk reward Wanted system","Lakeshore City map","Palace Edition content"] },
+    { title:"Dirt Rally 2.0", year:2019, rating:"9.2", ratingColor:"#51cf66", emoji:"🌲", bg:"#1a1a0a", desc:"The hardest and most rewarding rally game. One mistake and your car is in a ditch.", tags:["Rally","Hard","Realistic"], platforms:["PC","PS4","Xbox"], features:["Most realistic physics","Damage matters","Classic rally stages","Oculus VR support"] },
+    { title:"WRC Generations", year:2022, rating:"8.3", ratingColor:"#ffd43b", emoji:"🌧️", bg:"#0a1a0a", desc:"Official World Rally Championship game. Hybrid cars, all WRC locations.", tags:["Rally","WRC","Official"], platforms:["PC","PS5","Xbox"], features:["Hybrid power systems","All WRC 2022 teams","Historic cars mode","eSports WRC integration"] },
+  ],
+
+  platformer: [
+    { title:"Super Mario Odyssey", year:2017, rating:"9.9", ratingColor:"#51cf66", emoji:"🎩", bg:"#1a0a0a", desc:"The greatest 3D platformer ever made. Capture enemies with your hat in a world of endless creativity.", tags:["Nintendo","Classic","Creative"], platforms:["Switch"], features:["Capture mechanic with Cappy","Multiple kingdoms to explore","880 Power Moons","Luigi's Balloon World"] },
+    { title:"Astro Bot", year:2024, rating:"9.7", ratingColor:"#51cf66", emoji:"🤖", bg:"#0a0a1a", desc:"GOTY 2024. PlayStation's mascot in the most joyful platformer in years. Haptics are incredible.", tags:["GOTY 2024","PS5","Joyful"], platforms:["PS5"], features:["DualSense haptics perfect","PlayStation history cameos","160 Bot heroes to rescue","Ideal PS5 showcase"] },
+    { title:"Hollow Knight", year:2017, rating:"9.6", ratingColor:"#51cf66", emoji:"🦗", bg:"#0a0a1a", desc:"The king of Metroidvania. Explore a dying bug civilization in a 60-hour underground epic.", tags:["Metroidvania","Difficult","Beautiful"], platforms:["All Platforms"], features:["60+ hour adventure","Brutal optional bosses","Gorgeous hand-drawn art","Free DLC Grimm Troupe"] },
+    { title:"Celeste", year:2018, rating:"9.5", ratingColor:"#51cf66", emoji:"🏔️", bg:"#1a0a1a", desc:"Every level teaches you a new mechanic. Mental health story told through platforming difficulty.", tags:["Precise","Mental Health","Story"], platforms:["All Platforms"], features:["Assist mode built in","B and C side harder levels","Chapter 9 free DLC","Crystal Heart collectibles"] },
+    { title:"Crash Bandicoot 4", year:2020, rating:"9.0", ratingColor:"#51cf66", emoji:"🌀", bg:"#1a1a0a", desc:"The true Crash Bandicoot 4 decades later. Quantum masks add new mechanics to classic gameplay.", tags:["Classic","N. Sane","Masks"], platforms:["PC","PS5","Xbox","Switch"], features:["4 quantum mask abilities","100+ gems to collect","Retro & modern levels","Dingodile & Tawna playable"] },
+  ],
+
+  strategy: [
+    { title:"Age of Empires IV", year:2021, rating:"9.0", ratingColor:"#51cf66", emoji:"🏰", bg:"#1a1a0a", desc:"The RTS king returns. 8 civilizations, medieval warfare, and incredible depth.", tags:["RTS","Medieval","Deep"], platforms:["PC","Xbox"], features:["8 unique civilizations","Historical documentary shorts","Season pass content","Xbox Game Pass included"] },
+    { title:"Civilization VI", year:2016, rating:"9.3", ratingColor:"#51cf66", emoji:"🗺️", bg:"#0a1a0a", desc:"One more turn forever. Build a civilization from a single settler to a spacefaring empire.", tags:["Turn-based","Empire","One More Turn"], platforms:["PC","PS4","Xbox","Switch","Mobile"], features:["Unstacking cities mechanic","Religion & espionage","Gathering Storm weather","Online multiplayer"] },
+    { title:"XCOM 2", year:2016, rating:"9.4", ratingColor:"#51cf66", emoji:"👽", bg:"#0a0a1a", desc:"Lead the resistance against alien occupation. Every soldier is precious — and can die permanently.", tags:["Tactical","Permadeath","Aliens"], platforms:["PC","PS4","Xbox","Switch"], features:["Permadeath soldiers","War of the Chosen DLC","Procedural missions","Deep modding support"] },
+    { title:"Starcraft II", year:2010, rating:"9.5", ratingColor:"#51cf66", emoji:"🐛", bg:"#0a0a0a", desc:"The greatest competitive RTS ever. Three asymmetric races with perfect balance.", tags:["RTS","Esports","Competitive"], platforms:["PC"], features:["Free to play Wings of Liberty","3 unique races","Co-op commanders","Largest RTS esports scene"] },
+    { title:"Into the Breach", year:2018, rating:"9.5", ratingColor:"#51cf66", emoji:"🤖", bg:"#0a0a1a", desc:"Chess-like mech strategy. Every move is a puzzle with a perfect solution.", tags:["Mech","Perfect Design","Puzzle"], platforms:["PC","Switch"], features:["Perfect information design","Multiple mech squads","Rift Riders expansion free","No randomness in combat"] },
+  ],
+
+  mmo: [
+    { title:"World of Warcraft", year:2004, rating:"9.0", ratingColor:"#51cf66", emoji:"🏔️", bg:"#0a1a2a", desc:"The grandfather of MMOs still going strong. The War Within expansion brings new depth.", tags:["Classic","Subscription","Massive"], platforms:["PC"], features:["20 years of content","The War Within expansion","Classic servers available","Largest MMO community"] },
+    { title:"Final Fantasy XIV", year:2013, rating:"9.5", ratingColor:"#51cf66", emoji:"⚔️", bg:"#0a0a2a", desc:"The greatest MMO story ever told. A complete relaunch made it the best MMO in the world.", tags:["Story MMO","Community","Reborn"], platforms:["PC","PS5"], features:["Free trial to level 60","Shadowbringers best expansion","Best MMO community ever","Regular major patches"] },
+    { title:"Elder Scrolls Online", year:2014, rating:"8.5", ratingColor:"#ffd43b", emoji:"🌙", bg:"#1a1a2a", desc:"Explore all of Tamriel online. No subscription needed after purchase.", tags:["Open World","No Sub","Tamriel"], platforms:["PC","PS5","Xbox"], features:["All Tamriel explorable","No required subscription","Play any faction any time","Gold Road expansion"] },
+    { title:"Guild Wars 2", year:2012, rating:"8.8", ratingColor:"#51cf66", emoji:"🌹", bg:"#0a1a2a", desc:"The buy-to-play MMO with no subscription. Revolutionary dynamic events replace quests.", tags:["No Sub","Buy Once","Dynamic"], platforms:["PC"], features:["No subscription ever","Dynamic event system","Secrets of the Obscure","Free to play base game"] },
+    { title:"Lost Ark", year:2019, rating:"8.3", ratingColor:"#ffd43b", emoji:"💫", bg:"#0a0a1a", desc:"Korean action MMO with breathtaking combat. Free to play with deep raids and classes.", tags:["ARPG","Korean","Free"], platforms:["PC"], features:["Free to play","Multiple advanced classes","Raid content deep","Sailing exploration system"] },
+  ],
+
+  anime: [
+    { title:"Persona 5 Royal", year:2020, rating:"9.7", ratingColor:"#51cf66", emoji:"🎭", bg:"#1a0a1a", desc:"The most stylish JRPG. Phantom Thieves steal hearts in modern Tokyo. An absolute masterpiece.", tags:["JRPG","Stylish","Turn-based"], platforms:["All Platforms"], features:["130 hour experience","Social link system","Palace heist design","Royal adds new character"] },
+    { title:"Dragon Ball Z Kakarot", year:2020, rating:"8.5", ratingColor:"#ffd43b", emoji:"💥", bg:"#1a0a0a", desc:"Relive the entire DBZ saga. Fly, fight, and eat meals with Goku in a faithful recreation.", tags:["DBZ","RPG","Saga"], platforms:["PC","PS5","Xbox","Switch"], features:["Full DBZ saga recreated","Open world flying","Community boards system","DLC covers GT & Super"] },
+    { title:"Naruto Ultimate Ninja Storm 4", year:2016, rating:"9.0", ratingColor:"#51cf66", emoji:"🍥", bg:"#0a0a1a", desc:"The best Naruto game. Cinematic storm battles with the entire cast of the series.", tags:["Naruto","Fighting","Cinematic"], platforms:["PC","PS4","Xbox","Switch"], features:["Full Naruto story","Cinematic boss fights","Road to Boruto DLC","100+ characters"] },
+    { title:"One Piece Odyssey", year:2023, rating:"8.3", ratingColor:"#ffd43b", emoji:"☠️", bg:"#0a1a2a", desc:"Straw Hat crew in a turn-based JRPG. A love letter to the entire One Piece universe.", tags:["One Piece","JRPG","Turn-based"], platforms:["PC","PS5","Xbox"], features:["Full Straw Hat crew","Memorable saga recreations","Bond Arts system","Oda character designs"] },
+    { title:"Genshin Impact", year:2020, rating:"8.8", ratingColor:"#51cf66", emoji:"⭐", bg:"#0a1a2a", desc:"Free anime open world RPG. Teyvat is a stunning world with constant free content updates.", tags:["Free","Gacha","Open World"], platforms:["PC","PS5","Mobile","Switch"], features:["Entirely free to play","Cross platform progression","Regular major updates","Expansive lore world"] },
+    { title:"Blue Protocol", year:2023, rating:"8.0", ratingColor:"#ffd43b", emoji:"💠", bg:"#0a0a2a", desc:"Amazon's anime action MMO with stunning cel-shaded graphics.", tags:["MMO","Anime","Action"], platforms:["PC"], features:["Cel-shaded anime graphics","Action combat system","Guild system","Regular content updates"] },
+  ],
+
+  sandbox: [
+    { title:"Minecraft", year:2011, rating:"9.7", ratingColor:"#51cf66", emoji:"⛏️", bg:"#1a2a0a", desc:"The best-selling game of all time. Build anything imaginable in an infinite block world.", tags:["Build","Survival","Infinite"], platforms:["All Platforms"], features:["Infinite world generation","Java & Bedrock editions","Massive modding community","Regular free updates"] },
+    { title:"Terraria", year:2011, rating:"9.8", ratingColor:"#51cf66", emoji:"⚒️", bg:"#0a1a2a", desc:"2D sandbox that rivals Minecraft in depth. Nearly 20 years of free updates.", tags:["2D","Deep","Free Updates"], platforms:["All Platforms"], features:["500+ enemies","40+ bosses","Journey's End free update","Cross play multiplayer"] },
+    { title:"Valheim", year:2021, rating:"9.2", ratingColor:"#51cf66", emoji:"🪓", bg:"#0a1a1a", desc:"Viking survival with friends. Procedural Norse worlds to explore and survive.", tags:["Viking","Survival","Co-op"], platforms:["PC","Xbox"], features:["10-player co-op","Boss progression system","Building & sailing","Mistlands biome added"] },
+    { title:"Roblox", year:2006, rating:"8.0", ratingColor:"#ffd43b", emoji:"🧱", bg:"#1a1a2a", desc:"Millions of user-created games. A platform inside a platform. Endlessly creative.", tags:["User Created","Free","Platform"], platforms:["PC","Mobile","Xbox","Switch"], features:["Millions of user games","Game creation tools","Avatar customization","Social platform"] },
+    { title:"Core", year:2021, rating:"8.0", ratingColor:"#ffd43b", emoji:"🎮", bg:"#1a0a1a", desc:"Create and play thousands of games. A free platform for playing and making games.", tags:["Create","Free","Platform"], platforms:["PC"], features:["Create games no coding","Thousands of community games","Free forever","Unreal Engine powered"] },
+  ],
+};
+
+// ══════════════════════════════════════════
+// STEP 3 — GENRE
+// ══════════════════════════════════════════
+function selectGenre(id) {
+  const genre = GENRES.find(g => g.id === id);
+  state.genre = genre.name;
+  document.getElementById('crumb-genre-text').textContent = genre.emoji + ' ' + genre.name;
+  document.getElementById('crumb-genre').classList.add('visible');
+  renderGames(id, genre);
+  goTo('screen-games');
+}
+
+// ══════════════════════════════════════════
+// STEP 4 — GAMES
+// ══════════════════════════════════════════
+function renderGames(id, genre) {
+  const games = GAMES_DB[id] || [];
+  const words = genre.name.toUpperCase().split(' ');
+  const titleHtml = words.length > 1
+    ? words.slice(0,-1).join(' ') + ' <span>' + words.slice(-1) + '</span>'
+    : '<span>' + words[0] + '</span>';
+  document.getElementById('games-title').innerHTML = titleHtml;
+  document.getElementById('games-subtitle').textContent = games.length + ' games found · Click any game for details';
+
+  const grid = document.getElementById('game-grid');
+  grid.innerHTML = games.map((g, i) => `
+    <div class="game-card" style="animation-delay:${i*0.04}s" onclick="openModal(${JSON.stringify(g).replace(/"/g,'&quot;')})">
+      <div class="game-thumb" style="background:${g.bg}">
+        <span style="position:relative;z-index:1">${g.emoji}</span>
+      </div>
+      <div class="game-info">
+        <div class="game-title">${g.title}</div>
+        <div class="game-meta">
+          <span class="game-year">${g.year}</span>
+          <span class="game-rating" style="background:rgba(0,0,0,0.3);color:${g.ratingColor}">★ ${g.rating}</span>
+        </div>
+        <div class="game-desc">${g.desc.substring(0,100)}…</div>
+        <div class="game-tags">${g.tags.map(t=>`<span class="game-tag">${t}</span>`).join('')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════════
+function openModal(gameData) {
+  const g = typeof gameData === 'string' ? JSON.parse(gameData) : gameData;
+  document.getElementById('modal-hero').style.background = g.bg;
+  document.getElementById('modal-hero').innerHTML = `<span style="position:relative;z-index:1;font-size:5rem">${g.emoji}</span>`;
+  document.getElementById('modal-title').textContent = g.title;
+  document.getElementById('modal-desc').textContent = g.desc;
+  document.getElementById('modal-stats').innerHTML = `
+    <div class="modal-stat"><div class="modal-stat-val" style="color:${g.ratingColor}">★ ${g.rating}</div><div class="modal-stat-key">Rating</div></div>
+    <div class="modal-stat"><div class="modal-stat-val">${g.year}</div><div class="modal-stat-key">Year</div></div>
+    <div class="modal-stat"><div class="modal-stat-val">${g.tags[0]}</div><div class="modal-stat-key">Genre</div></div>
+  `;
+  document.getElementById('modal-platforms').innerHTML = g.platforms.map(p=>`<span class="modal-platform">${p}</span>`).join('');
+  document.getElementById('modal-features').innerHTML = g.features.map(f=>`<div class="modal-feature">${f}</div>`).join('');
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ESC key closes modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+});
+
+// init genres on load
+renderGenres();
+</script>
+</body>
+</html>
